@@ -47,7 +47,7 @@ Validated against `config/tests/host/openEuler_elves.cfg` / `--run-suite host_op
 
 Validated against `config/tests/host/OpenCloudOS_elves.cfg` / `--run-suite host_OpenCloudOS_elves`:
 
-- **Baremetal OS kernel**: 6.6.119-49.21.oc9.x86_64 ( Repo: https://gitee.com/OpenCloudOS/OpenCloudOS-Kernel.git , branch: linux-6.6/devel , commit: 6415102d4571 ); also validated with upstream kernel v7.0.10
+- **Baremetal OS kernel**: 6.6.119 ( Repo: https://gitee.com/OpenCloudOS/OpenCloudOS-Kernel.git , branch: linux-6.6/devel , commit: 19311fdfb ); also validated with upstream kernel v7.2.3
 
 ### Steps to run the testcases
 
