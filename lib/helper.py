@@ -156,6 +156,12 @@ def install_packages(package_list):
     Install packages, given list of packages
     """
     install_cmd = get_install_cmd()
+    # One apt/yum/zypper call resolves dependencies once for the whole list
+    (status, output) = runcmd("%s %s" % (install_cmd, " ".join(package_list)), ignore_status=True)
+    if status == 0:
+        return False
+    logger.debug(output)
+    logger.warning("Batch install failed, retrying packages one by one")
     not_installed = False
     for pkg in package_list:
         (status, output) = runcmd("%s %s" % (install_cmd, pkg), ignore_status=True)

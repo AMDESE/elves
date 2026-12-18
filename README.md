@@ -20,16 +20,17 @@ Additional downstream host operating systems, validated component levels, and ru
 The test cases published in this repository are validated with the following component versions:
 - **Baremetal OS kernel**:
     * Minimum upstream kernel version: v6.14
-    * Latest tested upstream stable version: v7.2.3
+    * Latest tested upstream stable version: v7.3.6
 - **KVM guest kernel**:
-    * upstream stable version: v7.2.3
-- **QEMU**: v11.1
-- **OVMF (EDK2)**: edk2-stable202608
+    * upstream stable version: v7.3.6
+- **QEMU**: v11.1.4
+- **OVMF (EDK2)**: edk2-stable202611
 
 ### Supported Hardware
 AMD EPYC 3rd Generation Processors Family 19h (codenamed "Milan")<br>
 AMD EPYC 4th Generation Processors Family 19h (codenamed "Genoa")<br>
-AMD EPYC 5th Generation processors Family 1Ah (codenamed "Turin")
+AMD EPYC 5th Generation processors Family 1Ah (codenamed "Turin")<br>
+AMD EPYC 6th Generation processors Family 1Ah (codenamed "Venice")
 
 ### Steps to run the testcases
 ##### Note: Tests should be run with the superuser permissions.
@@ -66,6 +67,7 @@ AMD EPYC 5th Generation processors Family 1Ah (codenamed "Turin")
     ras/amd/mce_mca
     ras/amd/smca_bank_types.py
     ras/amd/smca_thr_interrupt.py
+    ras/amd/apei_thr_limit.py
     qos/pqos/
         qos.py
         qos-llc-test.py
@@ -75,7 +77,7 @@ AMD EPYC 5th Generation processors Family 1Ah (codenamed "Turin")
         sysfs-qos-rmid-pin-test.py
     buslock/
     io/iommu/
-        iommu_tests.py (now also covers PASID, ATS and PRI feature detection)
+        iommu_tests.py (now also covers PASID, ATS and PRI feature detection, and domain change on SNP hosts that support SNP Page Mode 0)
         amd/iommu_v2pgmode_test.py
         interrupt.py
         sva.py
@@ -98,15 +100,17 @@ AMD EPYC 5th Generation processors Family 1Ah (codenamed "Turin")
         em_cpuidle.py
         amd_cpu_topology.py
         fred.py
-        avx512.py
+        avx512.py (Add BF16, VP2INTERSECT and FP16 checks)
     kernel/
         srso_mitigation.py
         tlbi_test.py
+        amd_tlb_size.py
         kselftest.py used to run below AMD EPYC Feature specific test
             kvm: kvm_buslock_test
             cpufreq: basic, sptest1, sptest2
+            cppc: amd-pstate basic (validates the CPPC Performance Priority feature)
             iommufd: iommufd selftests
-            vfio: vfio selftests
+            vfio: vfio selftests (including vfio-pci SR-IOV)
     ```
     There exists a readme file in each of above the test directories explaining the feature and the input requirements.
 
@@ -119,8 +123,10 @@ AMD EPYC 5th Generation processors Family 1Ah (codenamed "Turin")
     SNP host kernel parameter verification: qemu/tests/test_snp_params.py
     Kdump/kexec verification on AMD CVM: generic/tests/kdump.py
     Segmented RMP table validation: qemu/tests/segmented_rmp_validation.py
-    Guest boot tests with VFIO PCI passthrough and guest IOMMU modes (including emulated AMD IOMMU, along with IOMMU DMA remap and interrupt remap, with high vCPU variants wired in `qemu/tests/cfg/`): qemu/tests/qemu_pci_passthrough.py
+    Guest boot tests with VFIO PCI passthrough and guest IOMMU modes (including emulated AMD IOMMU, along with IOMMU DMA remap and interrupt remap, with high vCPU variants wired in `qemu/tests/cfg/`, and SEV-SNP guests with a passthrough device through `qemu/tests/cfg/qemu_snp_boot.cfg`): qemu/tests/qemu_pci_passthrough.py
     Local live migration with Mellanox VF and IOMMU or device dirty tracking: qemu/tests/local_migration_with_mlnx.py
+    SEV-SNP Secure TSC and debug-swap verification: qemu/tests/snp_sev_features.py along with qemu/tests/cfg/snp_sev_features.cfg
+    AMD Page Modification Logging (PML) verification during local live migration: qemu/tests/kvm_amd_pml_migration.py along with qemu/tests/cfg/kvm_amd_pml_migration.cfg
     srso mitigation verification test using avocado-misc-test: generic/tests/avocado_guest.py
     ```
 
@@ -155,7 +161,11 @@ KVM Tests: [Qemu Test repository](https://github.com/autotest/tp-qemu), [Libvirt
 
 2. Recent firmware versions on AMD EPYC platforms include security patches that prevent SEV-ES guest types from booting when SNP support is enabled. A workaround for booting SEV-ES guests is to either disable SEV-SNP in the BIOS or boot the kernel with the `sev=nosnp` command-line parameter.
 
-3. Kdump/kexec test inside a SEV-SNP guest (`kdump.one_vm.basic.sev_snp`) is expected to fail on upstream kernel >=v7.0 that do not include the upstream fix, which is yet to be merged: [x86/sev: Skip DR7 write during kexec when it would trigger an unserviceable #VC](https://lore.kernel.org/all/20260821201432.879450-1-Ashish.Kalra@amd.com/).
+3. Kdump/kexec test inside a SEV-SNP guest (`kdump.one_vm.basic.sev_snp`) is expected to fail on upstream kernels from v7.0 that do not include [x86/sev: Handle DR7 accesses in the #VC handler after GHCB teardown](https://git.kernel.org/linus/a7505e93b280) (`a7505e93b280`). The fix is in mainline from v7.4-rc6 onwards and in the v7.3.9 onwards stable release.
+
+4. The SEV-SNP Secure TSC and debug-swap test (`snp_sev_features`) needs a QEMU build that supports the `secure-tsc`, `tsc-frequency` and `debug-swap` properties of `sev-snp-guest`. It was tested with QEMU v11.2.0-rc0. QEMU v11.1.4, the version supported for released features, cancels the test because `sev-snp-guest` is missing `secure-tsc`, `tsc-frequency` and `debug-swap`.
+
+5. The PML live migration test (`kvm_amd_pml_migration`) needs a host kernel whose KVM supports AMD Page Modification Logging (PML). It was validated on a 7.4.0-rc1 based kernel. On kernel v7.3.6, where KVM has no PML module parameter, the test is cancelled. It is also cancelled on processors without AMD PML support (AMD EPYC 3rd, 4th and 5th Generation).
 
 Also refer to [Issues](https://github.com/AMDESE/elves/issues) in this repository for details on bugs, limitations, future enhancements, and investigations.
 

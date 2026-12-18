@@ -1,6 +1,6 @@
 #!/bin/bash
 
-default_image_url="https://cloud-images.ubuntu.com/resolute/20260823/resolute-server-cloudimg-amd64.img"
+default_image_url="https://cloud-images.ubuntu.com/releases/resolute/release-20260918/ubuntu-26.04-server-cloudimg-amd64.img"
 image_source=""
 image_mode=""
 disk_size="10G"
@@ -391,6 +391,8 @@ else
         --root-password "password:${guest_root_password}" \
         --install isc-dhcp-client,isc-dhcp-client-ddns,openssh-server \
         --copy-in guest_network_ubuntu.yaml:/etc/netplan/ \
+        --run-command 'chmod 600 /etc/netplan/guest_network_ubuntu.yaml; rm -f /etc/netplan/50-cloud-init.yaml 2>/dev/null; true' \
+        --run-command 'mkdir -p /etc/systemd/system/systemd-networkd-wait-online.service.d && printf "[Service]\nExecStart=\nExecStart=/usr/lib/systemd/systemd-networkd-wait-online --any --timeout=15\n" > /etc/systemd/system/systemd-networkd-wait-online.service.d/override.conf' \
         --run-command 'sed -i "s/#*PermitRootLogin.*/PermitRootLogin yes/" /etc/ssh/sshd_config' \
         --run-command 'sed -i "s/#*PasswordAuthentication.*/PasswordAuthentication yes/" /etc/ssh/sshd_config' \
         --run-command "$disk_resize_cmd" \

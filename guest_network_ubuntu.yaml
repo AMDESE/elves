@@ -6,3 +6,6 @@ network:
       match:
         name: "e*"
       dhcp4: true
+      dhcp6: false
+      accept-ra: false
+      optional: true
